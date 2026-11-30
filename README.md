@@ -33,14 +33,14 @@ A Blender 5.3 add-on that generates a **Rigify-based overlay posing rig** on a V
 
 The panel lives in *3D Viewport → Sidebar (N) → VRM Overlay Rig*.
 
-1. Set **游戏骨架 (Game Skeleton)** to the armature that plays the game animation
-2. **生成 Overlay Rig (Generate)** — builds the control rig next to it
-3. **贴合当前姿态 (Snap)** — aligns the widgets to the current frame (optional)
-4. **接管 / 释放 (Engage / Release)** — engage to pose with the widgets as an adjustment layer
-5. **烘焙回关键帧 (Bake)** — write the adjusted pose back into the game action
-6. **切换 IK / FK** — switch limbs between IK and FK posing
+1. Set **Game Skeleton** to the armature that plays the game animation
+2. **Generate Overlay Rig** — builds the control rig next to it
+3. **Snap to Current Pose** — aligns the widgets to the current frame (optional)
+4. **Engage / Release (Rig Drive)** — engage to pose with the widgets as an adjustment layer
+5. **Bake to Keyframes** — write the adjusted pose back into the game action
+6. **Switch IK / FK** — switch limbs between IK and FK posing
 
-Tip: the **状态切换 (Switches)** box always shows the current IK/FK mode and whether the rig drive is engaged.
+Tip: the **Switches** box always shows the current IK/FK mode and whether the rig drive is engaged.
 
 ## Acknowledgments
 
