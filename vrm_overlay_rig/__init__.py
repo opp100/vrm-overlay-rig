@@ -22,59 +22,73 @@ from . import rig_gen, overlay
 
 # 中英双语：界面源字符串为中文，en_US 词条供英文界面；跟随 Blender
 # 界面语言自动切换（Edit > Preferences > Interface > Language）。
-_TRANSLATIONS = {
-    "en_US": {
-        ("*", "生成 Overlay Rig"): "Generate Overlay Rig",
-        ("*", "贴合当前姿态 (Snap)"): "Snap to Current Pose",
-        ("*", "接管 / 释放 (Rig 驱动)"): "Engage / Release (Rig Drive)",
-        ("*", "接管 / 释放"): "Engage / Release",
-        ("*", "烘焙回关键帧"): "Bake to Keyframes",
-        ("*", "移除桥接约束"): "Remove Bridge Constraints",
-        ("*", "切换 IK / FK"): "Switch IK / FK",
-        ("*", "游戏骨架"): "Game Skeleton",
-        ("*", "控制 Rig"): "Control Rig",
-        ("*", "状态切换"): "Switches",
-        ("*", "数值报告"): "Report",
-        ("*", "当前: IK"): "Current: IK",
-        ("*", "当前: FK"): "Current: FK",
-        ("*", "当前: 接管中"): "Current: Engaged",
-        ("*", "当前: 已释放"): "Current: Released",
-        ("*", "当前: -"): "Current: -",
-        ("*", "起始帧"): "Start Frame",
-        ("*", "结束帧"): "End Frame",
-        ("*", "动作名"): "Action Name",
-        ("*", "rig 上没有骨骼映射数据，请先生成"):
-            "Rig has no bone-mapping data; generate first",
-        ("*", "rig 上没有 IK_FK 属性"): "Rig has no IK_FK property",
-        ("*", "帧范围为空"): "Frame range is empty",
-        ("*", "released | influence=0 x{count} (游戏动画驱动)"):
-            "released | influence=0 x{count} (game animation drives)",
-        ("*", "找不到 Rigify 的 human metarig 模块，请在偏好设置中启用 Rigify 插件"):
-            "Rigify human metarig module not found; enable Rigify in Preferences",
-        ("*", "未能在 VRM 骨架与 metarig 之间建立骨骼对应关系"):
-            "Could not establish bone mapping between the VRM skeleton and the metarig",
-        ("*", "在活动 VRM 骨架上生成贴合的 Rigify Overlay Rig"):
-            "Generate a Rigify overlay rig fitted to the active VRM armature",
-        ("*", "把控制器对齐到当前游戏姿态；若接管中会先自动释放、贴合后重新接管，避免拉扯变形"):
-            "Align controls to the current game pose; if engaged, the bridge "
-            "auto-releases first and re-engages after, avoiding deformation",
-        ("*", "接管后由 Rig 驱动骨架（调整层生效）；再点一次释放，恢复游戏动画驱动"):
-            "Engage: the rig drives the skeleton (adjustment layer live). "
-            "Click again to release; game animation drives",
-        ("*", "把 Rig 调整后的姿态写回游戏动作的关键帧"):
-            "Write the rig-adjusted pose back into the game action's keyframes",
-        ("*", "移除游戏骨架上的全部桥接约束"):
-            "Remove all bridge constraints from the game skeleton",
-        ("*", "四肢 IK / FK 切换：FK 模式用 upper_arm_fk 等 FK 控制器，IK 模式用 hand_ik / foot_ik"):
-            "Switch limbs between IK / FK: FK mode uses controls like "
-            "upper_arm_fk; IK mode uses hand_ik / foot_ik",
-        ("*", "播放游戏动作的原始骨架 (J_Bip)"):
-            "The original skeleton that plays the game animation (J_Bip)",
-        ("*", "生成的 Rigify overlay rig"):
-            "The generated Rigify overlay rig",
-    },
+# 同一条目注册到全部上下文：按钮文本走 "Operator" 系上下文，而
+# label/prop 走 iface 系——Blender 的具名上下文查询不回退到 "*" 通配。
+_I18N_BASE = {
+    "生成 Overlay Rig": "Generate Overlay Rig",
+    "贴合当前姿态 (Snap)": "Snap to Current Pose",
+    "接管 / 释放 (Rig 驱动)": "Engage / Release (Rig Drive)",
+    "接管 / 释放": "Engage / Release",
+    "烘焙回关键帧": "Bake to Keyframes",
+    "移除桥接约束": "Remove Bridge Constraints",
+    "切换 IK / FK": "Switch IK / FK",
+    "游戏骨架": "Game Skeleton",
+    "控制 Rig": "Control Rig",
+    "状态切换": "Switches",
+    "数值报告": "Report",
+    "当前: IK": "Current: IK",
+    "当前: FK": "Current: FK",
+    "当前: 接管中": "Current: Engaged",
+    "当前: 已释放": "Current: Released",
+    "当前: -": "Current: -",
+    "起始帧": "Start Frame",
+    "结束帧": "End Frame",
+    "动作名": "Action Name",
+    "rig 上没有骨骼映射数据，请先生成":
+        "Rig has no bone-mapping data; generate first",
+    "rig 上没有 IK_FK 属性": "Rig has no IK_FK property",
+    "帧范围为空": "Frame range is empty",
+    "released | influence=0 x{count} (游戏动画驱动)":
+        "released | influence=0 x{count} (game animation drives)",
+    "找不到 Rigify 的 human metarig 模块，请在偏好设置中启用 Rigify 插件":
+        "Rigify human metarig module not found; enable Rigify in Preferences",
+    "未能在 VRM 骨架与 metarig 之间建立骨骼对应关系":
+        "Could not establish bone mapping between the VRM skeleton and the metarig",
+    "在活动 VRM 骨架上生成贴合的 Rigify Overlay Rig":
+        "Generate a Rigify overlay rig fitted to the active VRM armature",
+    "把控制器对齐到当前游戏姿态；若接管中会先自动释放、贴合后重新接管，避免拉扯变形":
+        "Align controls to the current game pose; if engaged, the bridge "
+        "auto-releases first and re-engages after, avoiding deformation",
+    "接管后由 Rig 驱动骨架（调整层生效）；再点一次释放，恢复游戏动画驱动":
+        "Engage: the rig drives the skeleton (adjustment layer live). "
+        "Click again to release; game animation drives",
+    "把 Rig 调整后的姿态写回游戏动作的关键帧":
+        "Write the rig-adjusted pose back into the game action's keyframes",
+    "移除游戏骨架上的全部桥接约束":
+        "Remove all bridge constraints from the game skeleton",
+    "四肢 IK / FK 切换：FK 模式用 upper_arm_fk 等 FK 控制器，IK 模式用 hand_ik / foot_ik":
+        "Switch limbs between IK / FK: FK mode uses controls like "
+        "upper_arm_fk; IK mode uses hand_ik / foot_ik",
+    "播放游戏动作的原始骨架 (J_Bip)":
+        "The original skeleton that plays the game animation (J_Bip)",
+    "生成的 Rigify overlay rig":
+        "The generated Rigify overlay rig",
 }
 
+# 覆盖 bpy.app.translations.contexts 的全部官方上下文（按钮文本走
+# "Operator" 等具名上下文，查询不回退到 "*" 通配）+ 常用补充。
+_I18N_CONTEXTS = tuple(dict.fromkeys(
+    tuple(c for c in i18n.contexts if c)
+    + ("*", "", "Operator*", "UI_Name", "Default", "Tool",
+       "iface", "Tooltip", "Reports")))
+
+_TRANSLATIONS = {
+    "en_US": {
+        (ctx, msgid): msgstr
+        for msgid, msgstr in _I18N_BASE.items()
+        for ctx in _I18N_CONTEXTS
+    },
+}
 
 def T(text: str) -> str:
     """Translate for f-string templates (format AFTER translating)."""
