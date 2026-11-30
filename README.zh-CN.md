@@ -4,6 +4,8 @@
 
 在 VRM 骨架上生成 **Rigify 叠加姿态层**的 Blender 5.3 插件。游戏动画保留在原始骨架上播放，叠加层作为可随时烘焙回关键帧的实时姿态调整层。
 
+![VRM Overlay Rig 面板](docs/preview.png)
+
 ## 功能
 
 - **生成 Overlay Rig** — 在当前 VRM 人形骨架上拟合一套 Rigify 控制器（通过 VRM 插件映射人形骨骼，缺失时回退 VRoid `J_Bip_*` 命名）
