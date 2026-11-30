@@ -1,8 +1,8 @@
 # VRM Overlay Rig
 
-A Blender 5.3 add-on that generates a **Rigify-based overlay posing rig** on a VRM skeleton. Game animation keeps playing on the original armature while the rig acts as a live **pose-adjustment layer** that can be baked back into keyframes at any time.
+[English](README.md) | [中文](README.zh-CN.md)
 
-**中文简介**：在 VRM 骨架上生成 Rigify 叠加姿态层的 Blender 插件。游戏动画保留在原始骨架上播放，叠加层作为可随时烘焙回关键帧的姿态调整层。界面语言跟随 Blender 设置（中文 / English）。
+A Blender 5.3 add-on that generates a **Rigify-based overlay posing rig** on a VRM skeleton. Game animation keeps playing on the original armature while the rig acts as a live **pose-adjustment layer** that can be baked back into keyframes at any time.
 
 ## Features
 
@@ -42,7 +42,7 @@ Tip: the **状态切换 (Switches)** box always shows the current IK/FK mode and
 
 ## Acknowledgments
 
-Based on [VRM Rigify](https://github.com/nanoskript/vrm-rigify) by Nanoskript, MIT License.
+Special thanks to [VRM Rigify](https://github.com/nanoskript/vrm-rigify) by Nanoskript — this project started from the idea behind it and builds on it (MIT License).
 
 ## License
 
