@@ -710,7 +710,7 @@ def generate_overlay_rig(vrm_object: bpy.types.Object) -> dict:
     """Full generation pipeline. Returns a report dict."""
     report = {"steps": [], "pairs": [], "controls": {}}
 
-    metarig = generate_metarig(f"{vrm_object.name}.metarig53")
+    metarig = generate_metarig(f"{vrm_object.name}.metarig")
     report["steps"].append(f"metarig: {metarig.name}")
 
     pairs = compute_bone_pairs(metarig, vrm_object)
@@ -729,7 +729,7 @@ def generate_overlay_rig(vrm_object: bpy.types.Object) -> dict:
     report["steps"].append(f"heel fit: {len(heels)} bones")
 
     rig = generate_rigify_rig(metarig)
-    rig.name = f"{vrm_object.name}.rig53"
+    rig.name = f"{vrm_object.name}.rig"
     rig.data.name = rig.name
     report["steps"].append(f"rig: {rig.name}")
 
