@@ -325,7 +325,7 @@ class VRMRIG53_PT_panel(bpy.types.Panel):
     bl_label = "VRM Overlay Rig"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "VRM Rig"
+    bl_category = "VRM Overlay Rig"
 
     def draw(self, context):
         layout = self.layout
