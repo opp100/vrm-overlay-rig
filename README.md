@@ -4,7 +4,7 @@
 
 A Blender 5.3 add-on that generates a **Rigify-based overlay posing rig** on a VRM skeleton. Game animation keeps playing on the original armature while the rig acts as a live **pose-adjustment layer** that can be baked back into keyframes at any time.
 
-![VRM Overlay Rig panel](docs/preview.png)
+![VRM Overlay Rig panel](docs/preview.en.png)
 
 ## Features
 
