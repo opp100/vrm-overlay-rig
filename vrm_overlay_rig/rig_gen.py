@@ -355,7 +355,11 @@ def fix_metarig(metarig: bpy.types.Object, pairs: list):
                 bone.rigify_parameters.rotation_axis = 'x'
             except Exception:
                 pass
-        if re.match(r"^f_(pinky|ring|middle|index|thumb)\.01\.(L|R)$", bone.name):
+        # 5.3 的 human metarig 只有 thumb 不带 f_ 前缀（thumb.01.L），
+        # 漏匹配会让拇指停在 automatic：super_finger 会按链平面重算 roll，
+        # 拇指链近似直线时该平面退化，master 的旗帜部件就绕骨轴转飞了。
+        if re.match(r"^(?:f_)?(pinky|ring|middle|index|thumb)\.01\.(L|R)$",
+                    bone.name):
             try:
                 bone.rigify_parameters.primary_rotation_axis = (
                     'Z' if bone.name.endswith('L') else '-Z')
@@ -661,6 +665,59 @@ def rename_deform_bones(rig: bpy.types.Object, pairs: list) -> list:
     return renamed
 
 
+def place_tweaks_on_source(rig: bpy.types.Object, vrm_object: bpy.types.Object,
+                           pairs: list) -> list:
+    """Move limb tweak controls onto their VRM source joints.
+
+    ensure_limb_bend offsets the elbow/knee a few mm to give the IK solver a
+    fold direction, and the use_connect weld can slide a child joint onto its
+    parent's tail -- but the tweak controls are copies of the ORG bones and
+    therefore start at those displaced joints (forearm_tweak.L sits 6mm
+    behind the elbow).  The tweaks drive the DEF chain directly
+    (COPY_TRANSFORMS), so the visible spheres and the deform sit off the
+    model.  Re-place each tweak over its source bone; the ORG chain keeps
+    its bend, so the IK fold direction is unaffected."""
+    from mathutils import Vector
+    lookup = dict(pairs)
+    arm = rig.data
+
+    wanted = []
+    for bone in arm.bones:
+        match = re.match(r"^(.+)_tweak(\.[LR])$", bone.name)
+        if match is None:
+            continue
+        vrm_name = lookup.get(match.group(1) + match.group(2))
+        if vrm_name is not None:
+            wanted.append((bone.name, vrm_name))
+
+    to_rig = rig.matrix_world.inverted() @ vrm_object.matrix_world
+    placed = []
+    with ModeContext.editing(rig):
+        for tweak_name, vrm_name in wanted:
+            edit_bone = arm.edit_bones.get(tweak_name)
+            vrm_bone = vrm_object.data.bones.get(vrm_name)
+            if edit_bone is None or vrm_bone is None:
+                continue
+            head = to_rig @ Vector(vrm_bone.head_local)
+            tail = to_rig @ Vector(vrm_bone.tail_local)
+            direction = tail - head
+            if direction.length < 1e-6:
+                continue
+            length = edit_bone.length
+            edit_bone.head = head
+            edit_bone.tail = head + direction.normalized() * length
+            try:
+                _axis, roll = bpy.types.Bone.AxisRollFromMatrix(
+                    (to_rig @ vrm_bone.matrix_local.to_4x4()).to_3x3())
+                edit_bone.roll = roll
+            except Exception as exc:
+                print(f"[vrm_overlay_rig] tweak roll align failed for "
+                      f"{tweak_name}: {exc}")
+            placed.append(tweak_name)
+    bpy.context.view_layer.update()
+    return placed
+
+
 # ------------------------------------------------- control bone discovery
 
 
@@ -736,6 +793,9 @@ def generate_overlay_rig(vrm_object: bpy.types.Object) -> dict:
     remove_rig_facial_bones(rig)
     renamed = rename_deform_bones(rig, pairs)
     report["steps"].append(f"renamed deform bones: {len(renamed)}")
+
+    tweaks = place_tweaks_on_source(rig, vrm_object, pairs)
+    report["steps"].append(f"tweak fit: {len(tweaks)} bones")
 
     stretched = disable_ik_stretching(rig)
     report["steps"].append(f"IK stretch disabled on {stretched} bones")
