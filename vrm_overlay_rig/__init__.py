@@ -16,7 +16,7 @@ bl_info = {
 
 import bpy
 import bpy.app.translations as i18n
-from bpy.props import IntProperty, StringProperty
+from bpy.props import BoolProperty, IntProperty, StringProperty
 
 from . import rig_gen, overlay
 
@@ -32,7 +32,11 @@ _I18N_BASE = {
     "烘焙回关键帧": "Bake to Keyframes",
     "移除桥接约束": "Remove Bridge Constraints",
     "切换 IK / FK": "Switch IK / FK",
-    "游戏骨架": "Game Skeleton",
+    "接管 / 释放后自动进入姿态模式": "Auto Pose Mode after Engage / Release",
+    "接管后选中控制 Rig、释放后选中原始骨架，均自动进入姿态模式":
+        "After engaging, select the control rig and enter Pose Mode; after "
+        "releasing, do the same on the original skeleton",
+    "原始骨架": "Original Skeleton",
     "控制 Rig": "Control Rig",
     "状态切换": "Switches",
     "数值报告": "Report",
@@ -64,8 +68,8 @@ _I18N_BASE = {
         "Click again to release; game animation drives",
     "把 Rig 调整后的姿态写回游戏动作的关键帧":
         "Write the rig-adjusted pose back into the game action's keyframes",
-    "移除游戏骨架上的全部桥接约束":
-        "Remove all bridge constraints from the game skeleton",
+    "移除原始骨架上的全部桥接约束":
+        "Remove all bridge constraints from the original skeleton",
     "四肢 IK / FK 切换：FK 模式用 upper_arm_fk 等 FK 控制器，IK 模式用 hand_ik / foot_ik":
         "Switch limbs between IK / FK: FK mode uses controls like "
         "upper_arm_fk; IK mode uses hand_ik / foot_ik",
@@ -223,6 +227,13 @@ class VRMRIG53_OT_bridge(bpy.types.Operator):
             context.scene.vrmrig53_report = T(
                 "released | influence=0 x{count} (游戏动画驱动)"
             ).format(count=count)
+            if context.scene.vrmrig53_auto_pose:
+                overlay.ensure_object_mode()
+                for other in list(context.selected_objects):
+                    other.select_set(False)
+                source.select_set(True)
+                context.view_layer.objects.active = source
+                bpy.ops.object.mode_set(mode='POSE')
             self.report({'INFO'}, context.scene.vrmrig53_report)
             return {'FINISHED'}
 
@@ -231,6 +242,14 @@ class VRMRIG53_OT_bridge(bpy.types.Operator):
         overlay.ensure_helper_bones(rig, pairs)
         align = overlay.align_helpers_to_source(rig, source, pairs)
         count = overlay.add_bridges(rig, source, pairs, influence=1.0)
+
+        if context.scene.vrmrig53_auto_pose:
+            overlay.ensure_object_mode()
+            for other in list(context.selected_objects):
+                other.select_set(False)
+            rig.select_set(True)
+            context.view_layer.objects.active = rig
+            bpy.ops.object.mode_set(mode='POSE')
 
         worst_pos, worst_rot = 0.0, 0.0
         for _vrm, pos_err, rot_err in align["checks"]:
@@ -285,10 +304,10 @@ class VRMRIG53_OT_bake(bpy.types.Operator):
 
 
 class VRMRIG53_OT_cleanup(bpy.types.Operator):
-    """Remove all bridge constraints from the game skeleton"""
+    """Remove all bridge constraints from the original skeleton"""
     bl_idname = "vrmrig53.cleanup"
     bl_label = "移除桥接约束"
-    bl_description = "移除游戏骨架上的全部桥接约束"
+    bl_description = "移除原始骨架上的全部桥接约束"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -346,7 +365,7 @@ class VRMRIG53_PT_panel(bpy.types.Panel):
         scene = context.scene
 
         col = layout.column(align=True)
-        col.prop(scene, "vrmrig53_source", text="游戏骨架")
+        col.prop(scene, "vrmrig53_source", text="原始骨架")
         col.prop(scene, "vrmrig53_rig", text="控制 Rig")
 
         # rig 生命周期：生成 / 清理
@@ -389,6 +408,7 @@ class VRMRIG53_PT_panel(bpy.types.Panel):
             row.label(text="当前: 接管中" if engaged else "当前: 已释放")
         else:
             row.label(text="当前: -")
+        box.prop(scene, "vrmrig53_auto_pose")
 
         if scene.vrmrig53_report:
             box = layout.box()
@@ -415,11 +435,15 @@ def register():
         pass
     i18n.register(__name__, _TRANSLATIONS)
     bpy.types.Scene.vrmrig53_source = StringProperty(
-        name="游戏骨架", description="播放游戏动作的原始骨架 (J_Bip)")
+        name="原始骨架", description="播放游戏动作的原始骨架 (J_Bip)")
     bpy.types.Scene.vrmrig53_rig = StringProperty(
         name="控制 Rig", description="生成的 Rigify overlay rig")
     bpy.types.Scene.vrmrig53_report = StringProperty(
         name="数值报告", default="")
+    bpy.types.Scene.vrmrig53_auto_pose = BoolProperty(
+        name="接管 / 释放后自动进入姿态模式",
+        description="接管后选中控制 Rig、释放后选中原始骨架，均自动进入姿态模式",
+        default=True)
     for clazz in CLASSES:
         bpy.utils.register_class(clazz)
     if overlay.sync_ikfk_on_update not in bpy.app.handlers.depsgraph_update_post:
@@ -440,6 +464,7 @@ def unregister():
     del bpy.types.Scene.vrmrig53_source
     del bpy.types.Scene.vrmrig53_rig
     del bpy.types.Scene.vrmrig53_report
+    del bpy.types.Scene.vrmrig53_auto_pose
 
 
 if __name__ == "__main__":

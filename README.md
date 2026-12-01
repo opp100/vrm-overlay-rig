@@ -33,7 +33,7 @@ A Blender 5.3 add-on that generates a **Rigify-based overlay posing rig** on a V
 
 The panel lives in *3D Viewport → Sidebar (N) → VRM Overlay Rig*.
 
-1. Set **Game Skeleton** to the armature that plays the game animation
+1. Set **Original Skeleton** to the armature that plays the game animation
 2. **Generate Overlay Rig** — builds the control rig next to it
 3. **Snap to Current Pose** — aligns the widgets to the current frame (optional)
 4. **Engage / Release (Rig Drive)** — engage to pose with the widgets as an adjustment layer
