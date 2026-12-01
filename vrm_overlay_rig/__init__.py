@@ -36,6 +36,13 @@ _I18N_BASE = {
     "接管后选中控制 Rig、释放后选中原始骨架，均自动进入姿态模式":
         "After engaging, select the control rig and enter Pose Mode; after "
         "releasing, do the same on the original skeleton",
+    "覆盖已有 Rig": "Overwrite Existing Rig",
+    "删除已存在的 overlay rig 与 metarig 后重新生成":
+        "Delete the existing overlay rig and metarig, then regenerate",
+    "检测到已有 {name}；勾选下方选项可删除并重新生成":
+        "Found existing {name}; tick the option below to delete and "
+        "regenerate",
+    "已有 {name}，跳过生成": "{name} already exists; generation skipped",
     "原始骨架": "Original Skeleton",
     "控制 Rig": "Control Rig",
     "状态切换": "Switches",
@@ -106,13 +113,47 @@ class VRMRIG53_OT_generate(bpy.types.Operator):
     bl_description = "在活动 VRM 骨架上生成贴合的 Rigify Overlay Rig"
     bl_options = {'REGISTER', 'UNDO'}
 
+    overwrite: BoolProperty(
+        name="覆盖已有 Rig",
+        description="删除已存在的 overlay rig 与 metarig 后重新生成",
+        default=False)
+
     @classmethod
     def poll(cls, context):
         obj = context.active_object
-        return obj is not None and obj.type == 'ARMATURE'
+        return (obj is not None and obj.type == 'ARMATURE'
+                and 'vrmrig53_pairs' not in obj)
+
+    def invoke(self, context, event):
+        existing = rig_gen.find_overlay_rig(context.active_object)
+        if existing is not None and not self.overwrite:
+            return context.window_manager.invoke_props_dialog(self, width=360)
+        return self.execute(context)
+
+    def draw(self, context):
+        existing = rig_gen.find_overlay_rig(context.active_object)
+        if existing is not None:
+            self.layout.label(
+                text=T("检测到已有 {name}；勾选下方选项可删除并重新生成").format(
+                    name=existing.name), icon='ERROR')
+        self.layout.prop(self, "overwrite")
 
     def execute(self, context):
         source = context.active_object
+        existing = rig_gen.find_overlay_rig(source)
+        if existing is not None and not self.overwrite:
+            context.scene.vrmrig53_rig = existing.name
+            context.scene.vrmrig53_source = source.name
+            context.scene.vrmrig53_report = T(
+                "已有 {name}，跳过生成").format(name=existing.name)
+            self.report({'INFO'}, context.scene.vrmrig53_report)
+            return {'FINISHED'}
+
+        replaced = 0
+        if existing is not None:
+            overlay.remove_bridges(source)
+            replaced = rig_gen.remove_overlay_rig(source)
+
         try:
             report = rig_gen.generate_overlay_rig(source)
         except Exception as exc:
@@ -134,12 +175,20 @@ class VRMRIG53_OT_generate(bpy.types.Operator):
 
         context.scene.vrmrig53_rig = rig.name
         context.scene.vrmrig53_source = source.name
+        replaced_note = f" | replaced x{replaced}" if replaced else ""
         context.scene.vrmrig53_report = (
             f"rig={rig.name} | pairs={len(report['pairs'])} "
             f"helpers={helpers} | snap={snap['count']} "
             f"ik={snap.get('ik_placed', 0)} "
-            f"max {worst_pos*1000:.2f}mm/{worst_rot:.2f}deg")
+            f"max {worst_pos*1000:.2f}mm/{worst_rot:.2f}deg{replaced_note}")
         self.report({'INFO'}, context.scene.vrmrig53_report)
+        # Generation walks through metarig/rig activation; hand the context
+        # back to the source armature so the panel keeps working on it.
+        overlay.ensure_object_mode()
+        for other in list(context.selected_objects):
+            other.select_set(False)
+        source.select_set(True)
+        context.view_layer.objects.active = source
         return {'FINISHED'}
 
 

@@ -827,3 +827,51 @@ def load_mapping(rig: bpy.types.Object):
     pairs = json.loads(rig.get("vrmrig53_pairs", "[]"))
     control_map = json.loads(rig.get("vrmrig53_controls", "{}"))
     return pairs, control_map
+
+
+def find_overlay_rig(vrm_object: bpy.types.Object):
+    """The overlay rig previously generated for this armature, or None."""
+    rig = bpy.data.objects.get(f"{vrm_object.name}.rig")
+    return rig if rig is not None and rig.type == 'ARMATURE' else None
+
+
+def remove_overlay_rig(vrm_object: bpy.types.Object) -> int:
+    """Delete the overlay rig + metarig generated for this armature.
+
+    Also removes the Rigify widget objects and UI text that came with the
+    rig: they are not scene-linked, so deleting only the armature leaves
+    them orphaned and they pile up in the .blend.  Returns the number of
+    removed objects."""
+    removed = 0
+    rig_name = f"{vrm_object.name}.rig"
+    for name in (rig_name, f"{vrm_object.name}.metarig"):
+        ob = bpy.data.objects.get(name)
+        if ob is None:
+            continue
+        data = ob.data
+        bpy.data.objects.remove(ob, do_unlink=True)
+        if data.users == 0:
+            if isinstance(data, bpy.types.Armature):
+                bpy.data.armatures.remove(data)
+            else:
+                bpy.data.meshes.remove(data)
+        removed += 1
+
+    # Widget names are WGT-<rig name>_<bone name>; keep the trailing "_" so
+    # an old "Armature.rig.001" pileup is not swept up with "Armature.rig".
+    prefix = f"WGT-{rig_name}_"
+    for ob in list(bpy.data.objects):
+        if not ob.name.startswith(prefix):
+            continue
+        data = ob.data
+        bpy.data.objects.remove(ob, do_unlink=True)
+        if data.users == 0:
+            bpy.data.meshes.remove(data)
+        removed += 1
+
+    prefix = f"{rig_name}_ui"
+    for txt in list(bpy.data.texts):
+        if txt.name.startswith(prefix) and txt.users == 0:
+            bpy.data.texts.remove(txt)
+            removed += 1
+    return removed
