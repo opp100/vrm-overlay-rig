@@ -207,6 +207,85 @@ def set_limb_fk_mode(rig: bpy.types.Object) -> int:
     return set_limb_mode(rig, 'FK')
 
 
+# ------------------------------------------------- tweak / master alignment
+
+
+def tweak_control_map(rig: bpy.types.Object, pairs: list) -> dict:
+    """{tweak_name: (vrm_name, mode)} — tweak controls that drive DEF bones.
+
+    mode 'matrix': the tweak is a DEF bone's COPY_TRANSFORMS target and takes
+    the source bone's full matrix.  mode 'head': a trailing STRETCH_TO anchor
+    whose head only is consumed, aligned to the source bone's tail.
+    """
+    result = {}
+    for _metarig_name, vrm_name in pairs:
+        owner = rig.pose.bones.get(vrm_name)
+        if owner is None:
+            continue
+        for con in owner.constraints:
+            sub = getattr(con, 'subtarget', '') or ''
+            if 'tweak' not in sub.lower():
+                continue
+            if con.type == 'COPY_TRANSFORMS':
+                result[sub] = (vrm_name, 'matrix')
+            elif con.type == 'STRETCH_TO' and sub not in result:
+                result[sub] = (vrm_name, 'head')
+    return result
+
+
+def align_tweak_controls(rig: bpy.types.Object, source: bpy.types.Object,
+                         pairs: list) -> int:
+    """Snap every tweak control onto its source bone.
+
+    The limb and torso DEF bones are plain COPY_TRANSFORMS of these tweaks,
+    so anything the tweak chain misses shows up as deform and widget drift:
+    a leftover tweak offset keeps forearm_tweak.L off the arm after a normal
+    snap, and the IK solve redistributes the ORG chain under a snapped FK
+    control.  Writing the tweaks is the final word on the DEF chain's pose,
+    so run this in the FINAL limb mode (after restore_limb_ikfk): the tweak
+    parents move with the IK/FK switch."""
+    ensure_object_mode()
+    to_rig = rig.matrix_world.inverted() @ source.matrix_world
+    placed = 0
+    for tweak_name, (vrm_name, mode) in tweak_control_map(rig, pairs).items():
+        tweak = rig.pose.bones.get(tweak_name)
+        src = source.pose.bones.get(vrm_name)
+        if tweak is None or src is None:
+            continue
+        if mode == 'matrix':
+            set_rigid_matrix(tweak, to_rig @ src.matrix)
+        else:
+            current = rig.matrix_world @ tweak.matrix
+            current.translation = to_rig @ Vector(src.tail)
+            set_rigid_matrix(tweak, rig.matrix_world.inverted() @ current)
+        bpy.context.view_layer.update()
+        placed += 1
+    return placed
+
+
+def align_master_controls(rig: bpy.types.Object, source: bpy.types.Object,
+                          pairs: list) -> int:
+    """Snap the finger master controls onto their source bones.
+
+    The master's transform feeds the finger chain root through drivers, so
+    the per-phalanx control pins must be re-written after this call.  Without
+    this the master keeps a leftover rotation from earlier posing and its
+    flag widget drifts off the finger."""
+    ensure_object_mode()
+    to_rig = rig.matrix_world.inverted() @ source.matrix_world
+    placed = 0
+    for _metarig_name, vrm_name in pairs:
+        master_name = re.sub(r'(\.[LR])$', r'_master\1', _metarig_name)
+        master = rig.pose.bones.get(master_name)
+        src = source.pose.bones.get(vrm_name)
+        if master is None or src is None:
+            continue
+        set_rigid_matrix(master, to_rig @ src.matrix)
+        bpy.context.view_layer.update()
+        placed += 1
+    return placed
+
+
 def capture_limb_ikfk(rig: bpy.types.Object) -> dict:
     return {b.name: b["IK_FK"] for b in rig.pose.bones if "IK_FK" in b}
 
@@ -255,12 +334,21 @@ def snap_rig_to_pose(rig: bpy.types.Object, source: bpy.types.Object,
             set_rigid_matrix(ctrl, rig.matrix_world.inverted() @ src_world)
             bpy.context.view_layer.update()
 
-        # Correction passes: some controls sit at a rest offset from their
-        # deform bone, so fold the measured residual back into the control.
-        # Position converges exactly; roll on stretch chains may not (harmless
-        # — the engage step absorbs it).
+        # Correction passes: fold the deform-vs-source residual back into the
+        # control.  Only for ORG-driven DEF chains (fingers, toes, neck/head):
+        # tweak-driven DEFs are re-aligned onto the source at the end of the
+        # snap, and folding them here would displace the FK control to
+        # compensate a tweak offset that is about to be reset.
+        driven_org = {v for _m, v in pairs
+                      if (rig.pose.bones.get(v) is not None
+                          and any(c.type == 'COPY_TRANSFORMS'
+                                  and (getattr(c, 'subtarget', '') or '')
+                                  .startswith('ORG-')
+                                  for c in rig.pose.bones[v].constraints))}
         for _pass in range(2):
             for _depth, ctrl_name, vrm_name in mapping:
+                if vrm_name not in driven_org:
+                    continue
                 rig_bone = rig.pose.bones.get(vrm_name)
                 src_bone = source.pose.bones.get(vrm_name)
                 ctrl = rig.pose.bones[ctrl_name]
@@ -279,6 +367,19 @@ def snap_rig_to_pose(rig: bpy.types.Object, source: bpy.types.Object,
         # Must always come back from the FK window, or the limbs stay in FK
         # mode and hand_ik / foot_ik go dead.
         restore_limb_ikfk(rig, saved_ikfk)
+
+    # Final widget alignment, in the restored limb mode: the tweak parents
+    # move with the IK/FK switch, so aligning before the restore is futile.
+    # The master feeds the finger chain root through drivers, so re-pin the
+    # primaries after it and give the tweaks the last word on the deform.
+    align_master_controls(rig, source, pairs)
+    for _depth, ctrl_name, vrm_name in mapping:
+        ctrl = rig.pose.bones[ctrl_name]
+        src = source.pose.bones[vrm_name]
+        set_rigid_matrix(ctrl, rig.matrix_world.inverted()
+                         @ world_matrix(source, src))
+        bpy.context.view_layer.update()
+    align_tweak_controls(rig, source, pairs)
 
     ctrl_for = {vrm_name: ctrl_name for _depth, ctrl_name, vrm_name in mapping}
     for ctrl_name, vrm_name in ik["placed"]:
